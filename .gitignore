@@ -1,0 +1,45 @@
+# Secrets and credentials: never commit
+.env
+.env.*
+!.env.example
+*.env
+.circle/
+recovery_file*
+*recovery*.dat
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+id_rsa*
+id_ed25519*
+secrets/
+credentials*.json
+service-account*.json
+*mnemonic*
+*seed-phrase*
+*private-key*
+
+# Dependencies and build output
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+
+# Foundry
+contracts/out/
+contracts/cache/
+out/
+cache/
+broadcast/
+
+# Arc Studio runtime logs
+traces.jsonl
+console.jsonl
+
+# Logs and OS files
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
