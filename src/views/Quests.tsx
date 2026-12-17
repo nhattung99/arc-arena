@@ -7,7 +7,7 @@ import { USDC_DECIMALS, buildAddressExplorerUrl } from '@/onchain-facts'
 import { formatUnitsFixed } from '@/onchain-money'
 import { ESCROW_CHAIN_ID } from '@/escrow/config'
 import { useEscrow } from '@/escrow/EscrowProvider'
-import { ModeBadge } from '@/components/EscrowBits'
+import { AddChainButton, ModeBadge } from '@/components/EscrowBits'
 import { FundPool } from '@/components/FundPool'
 import { QuestRow } from '@/components/QuestRow'
 import { Bar, SectionTitle } from '@/components/ui'
@@ -114,6 +114,7 @@ export function Quests({ onQuest }: { onQuest: (id: QuestId) => void }) {
                 {claimable.length ? `Claim all (${claimable.length}) · Nhận thưởng` : 'Nothing to claim yet'}
               </button>
             )}
+            {onchain && !escrow.isOwner && <AddChainButton />}
             {escrow.error && (
               <p role="alert" className="rounded-xl border-2 border-ink bg-coral/20 p-3 text-xs font-bold text-pretty">{escrow.error}</p>
             )}

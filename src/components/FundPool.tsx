@@ -3,9 +3,10 @@ import { Check, Coins, Landmark, Loader2, Network } from 'lucide-react'
 import { TokenUSDC } from '@web3icons/react'
 import { toast } from 'sonner'
 import { erc20Abi, type Address, type Hex } from 'viem'
-import { useAccount, useReadContract, useWaitForTransactionReceipt, useWriteContract } from 'wagmi'
+import { useAccount, useReadContract, useWaitForTransactionReceipt } from 'wagmi'
 import { ESCROW_CHAIN_ID, describeWalletError, escrowAbi } from '@/escrow/config'
 import { useSigner } from '@/escrow/useSigner'
+import { AddChainButton } from './EscrowBits'
 import { useEscrow } from '@/escrow/EscrowProvider'
 import { USDC_DECIMALS, getUsdc } from '@/onchain-facts'
 import { formatUnitsFixed, parseUsdc } from '@/onchain-money'
@@ -34,7 +35,6 @@ export function FundPool() {
   const [tx, setTx] = useState<{ kind: Kind; hash?: Hex } | null>(null)
   const [err, setErr] = useState<string | null>(null)
   const handled = useRef<string | undefined>(undefined)
-  const { writeContractAsync } = useWriteContract()
   const signer = useSigner()
 
   const amount = useMemo(() => parseAmount(text), [text])
@@ -92,11 +92,10 @@ export function FundPool() {
     setErr(null)
     setTx({ kind })
     try {
-      const { account, connector } = await signer.prepare()
       const hash =
         kind === 'approve'
-          ? await writeContractAsync({ account, connector, address: token, abi: erc20Abi, functionName: 'approve', args: [e.contract, amount], chainId: ESCROW_CHAIN_ID })
-          : await writeContractAsync({ account, connector, address: e.contract, abi: escrowAbi, functionName: 'fund', args: [amount], chainId: ESCROW_CHAIN_ID })
+          ? await signer.send({ to: token, abi: erc20Abi, functionName: 'approve', args: [e.contract, amount] })
+          : await signer.send({ to: e.contract, abi: escrowAbi, functionName: 'fund', args: [amount] })
       setTx({ kind, hash })
     } catch (error) {
       setTx(null)
@@ -164,6 +163,7 @@ export function FundPool() {
             </button>
           </div>
         )}
+        <AddChainButton />
         {status && <p role="status" className="rounded-xl bg-sky/25 p-2.5 text-xs font-bold text-pretty">{status}</p>}
         {err && <p role="alert" className="break-words rounded-xl border-2 border-ink bg-coral/20 p-2.5 text-xs font-bold text-pretty">{err}</p>}
       </div>

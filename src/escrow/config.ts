@@ -40,24 +40,58 @@ export const escrowAbi = parseAbi([
   'error EnforcedPause()',
 ])
 
+/** Walks an error and its causes and returns the first numeric EIP-1193 / JSON-RPC code found. */
+export function errorCode(err: unknown): number | undefined {
+  let cur: unknown = err
+  for (let i = 0; i < 6 && cur && typeof cur === 'object'; i += 1) {
+    const e = cur as { code?: unknown; cause?: unknown; data?: { originalError?: { code?: unknown } } }
+    if (typeof e.code === 'number') return e.code
+    const inner = e.data?.originalError?.code
+    if (typeof inner === 'number') return inner
+    cur = e.cause
+  }
+  return undefined
+}
+
 export function isUserRejection(err: unknown): boolean {
-  const e = err as { code?: number; cause?: { code?: number }; message?: string } | undefined
+  const e = err as { message?: string } | undefined
   const msg = (e?.message ?? '').toLowerCase()
-  return e?.code === 4001 || e?.cause?.code === 4001 || msg.includes('user rejected') || msg.includes('user denied') || msg.includes('rejected the request')
+  return errorCode(err) === 4001 || msg.includes('user rejected') || msg.includes('user denied') || msg.includes('rejected the request')
+}
+
+interface ErrLike {
+  name?: string
+  shortMessage?: string
+  message?: string
+  details?: string
+  cause?: unknown
 }
 
 /**
  * Describes a wallet or RPC failure: a short bilingual headline plus the real error text
- * from the wallet or contract, so a failure is never hidden behind a generic message.
+ * (outer error, root cause, and JSON-RPC code) so a failure is never hidden behind a generic message.
  * Returns null for a plain user cancel.
  */
 export function describeWalletError(err: unknown): string | null {
   if (isUserRejection(err)) return null
-  const e = err as { name?: string; shortMessage?: string; message?: string; details?: string; code?: number; cause?: { message?: string } } | undefined
-  const raw = `${e?.shortMessage ?? ''} ${e?.details ?? ''} ${e?.cause?.message ?? ''} ${e?.message ?? ''}`.toLowerCase()
+  const chain: ErrLike[] = []
+  for (let cur: unknown = err, i = 0; cur && typeof cur === 'object' && i < 6; i += 1) {
+    chain.push(cur)
+    cur = (cur as ErrLike).cause
+  }
+  const top = chain[0]
+  const root = chain[chain.length - 1]
+  const code = errorCode(err)
+  const raw = chain.map((e) => `${e.shortMessage ?? ''} ${e.details ?? ''} ${e.message ?? ''}`).join(' ').toLowerCase()
 
   let title = 'The wallet request failed. Yêu cầu ví thất bại.'
-  if (raw.includes('alreadyclaimed')) title = 'Already claimed today. Đã nhận hôm nay rồi.'
+  if (code === -32002 || raw.includes('requested resource not available') || raw.includes('already pending')) {
+    title = 'Your wallet already has a request open. Open the wallet extension, approve or reject it, then try again. Ví đang có yêu cầu chờ xử lý, hãy mở ví để xác nhận hoặc từ chối rồi thử lại.'
+  } else if (code === 4902 || raw.includes('unrecognized chain') || raw.includes('not been added')) {
+    title = 'Arc Testnet is not in your wallet yet. Use "Add Arc Testnet to wallet". Ví chưa có mạng Arc Testnet.'
+  } else if (code === -32601 || raw.includes('method not found') || raw.includes('not supported')) {
+    title = 'This wallet does not support the request. Try MetaMask or another EVM wallet. Ví không hỗ trợ yêu cầu này.'
+  } else if (raw.includes('alreadyclaimed')) title = 'Already claimed today. Đã nhận hôm nay rồi.'
   else if (raw.includes('insufficientpool')) title = 'The pool is out of funds. Quỹ thưởng đã hết.'
   else if (raw.includes('enforcedpause')) title = 'The pool is paused. Quỹ đang tạm dừng.'
   else if (raw.includes('chain') && (raw.includes('mismatch') || raw.includes('does not match'))) title = 'Wallet is on another network. Ví đang ở mạng khác.'
@@ -65,11 +99,9 @@ export function describeWalletError(err: unknown): string | null {
   else if (raw.includes('reconnecting') || raw.includes('not connected')) title = 'Wallet is not ready. Reconnect it and retry. Ví chưa sẵn sàng, hãy kết nối lại.'
   else if (raw.includes('not been authorized') || raw.includes('unauthorized')) title = 'The wallet has not authorized this site. Open the wallet and connect this site. Ví chưa cấp quyền cho trang này.'
 
-  const detail = [e?.name, e?.shortMessage ?? e?.message, e?.code !== undefined ? `code ${e.code}` : '']
-    .filter(Boolean)
-    .join(': ')
-    .replace(/\s+/g, ' ')
-    .slice(0, 320)
+  const outer = `${top?.name ?? 'Error'}: ${top?.shortMessage ?? top?.message ?? 'unknown'}`
+  const inner = root && root !== top ? ` | ${root.name ?? 'cause'}: ${root.shortMessage ?? root.message ?? ''}` : ''
+  const detail = `${outer}${inner}${code !== undefined ? ` | code ${code}` : ''}`.replace(/\s+/g, ' ').slice(0, 420)
   console.error('[arc-arena] wallet request failed', err)
-  return detail ? `${title} Details: ${detail}` : title
+  return `${title} Details: ${detail}`
 }

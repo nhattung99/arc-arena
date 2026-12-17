@@ -1,7 +1,10 @@
-import { Check, Coins, Loader2, Network, PauseCircle, Wallet } from 'lucide-react'
+import { useState } from 'react'
+import { Check, Coins, Loader2, Network, PauseCircle, PlusCircle, Wallet } from 'lucide-react'
 import { QUESTS, type QuestId } from '@/game/data'
 import { useGame } from '@/game/store'
 import { useEscrow } from '@/escrow/EscrowProvider'
+import { describeWalletError } from '@/escrow/config'
+import { useSigner } from '@/escrow/useSigner'
 
 export function ModeBadge({ className = '' }: { className?: string }) {
   const { mode, reason } = useEscrow()
@@ -77,5 +80,34 @@ export function ClaimButton({ questId }: { questId: QuestId }) {
       <Coins size={16} />
       Claim onchain · Nhận thưởng
     </button>
+  )
+}
+
+/** Adds Arc Testnet to the connected wallet (and switches to it). Shown to wallet users who need the network. */
+export function AddChainButton() {
+  const signer = useSigner()
+  const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle')
+  const [err, setErr] = useState<string | null>(null)
+
+  const run = () => {
+    setState('busy')
+    setErr(null)
+    signer
+      .addChain()
+      .then(() => setState('done'))
+      .catch((e: unknown) => {
+        setState('idle')
+        setErr(describeWalletError(e))
+      })
+  }
+
+  return (
+    <div className="grid gap-1.5">
+      <button type="button" className="btn btn-white !min-h-[40px] text-xs" disabled={!signer.ready || state === 'busy'} onClick={run}>
+        {state === 'busy' ? <Loader2 size={14} className="animate-spin" /> : state === 'done' ? <Check size={14} /> : <PlusCircle size={14} />}
+        {state === 'done' ? 'Arc Testnet added · Đã thêm mạng' : 'Add Arc Testnet to wallet · Thêm mạng Arc Testnet'}
+      </button>
+      {err && <p role="alert" className="break-words rounded-xl border-2 border-ink bg-coral/20 p-2.5 text-xs font-bold text-pretty">{err}</p>}
+    </div>
   )
 }

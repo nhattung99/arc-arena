@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import { useAccount, useReadContract, useSwitchChain, useWaitForTransactionReceipt, useWriteContract } from 'wagmi'
+import { useAccount, useReadContract, useWaitForTransactionReceipt } from 'wagmi'
 import type { Address, Hex } from 'viem'
 import { useGame } from '@/game/store'
 import type { QuestId } from '@/game/data'
@@ -39,9 +39,8 @@ const Ctx = createContext<EscrowCtx | null>(null)
 export function EscrowProvider({ children }: { children: ReactNode }) {
   const { dispatch } = useGame()
   const { address: wallet, chainId, isConnected } = useAccount()
-  const { switchChain, isPending: switching } = useSwitchChain()
-  const { writeContractAsync } = useWriteContract()
   const signer = useSigner()
+  const [switching, setSwitching] = useState(false)
 
   const configured = Boolean(ESCROW_ADDRESS)
   const base = { address: ESCROW_ADDRESS, abi: escrowAbi, chainId: ESCROW_CHAIN_ID } as const
@@ -105,16 +104,7 @@ export function EscrowProvider({ children }: { children: ReactNode }) {
       setClaimError(null)
       setAttempt({ questId })
       try {
-        const { account, connector } = await signer.prepare()
-        const h = await writeContractAsync({
-          account,
-          connector,
-          address: ESCROW_ADDRESS,
-          abi: escrowAbi,
-          functionName: 'claim',
-          args: [QUEST_INDEX[questId]],
-          chainId: ESCROW_CHAIN_ID,
-        })
+        const h = await signer.send({ to: ESCROW_ADDRESS, abi: escrowAbi, functionName: 'claim', args: [QUEST_INDEX[questId]] })
         setAttempt({ questId, hash: h })
       } catch (e) {
         setAttempt(null)
@@ -122,7 +112,7 @@ export function EscrowProvider({ children }: { children: ReactNode }) {
         if (msg) setClaimError(msg)
       }
     },
-    [wallet, pending, writeContractAsync, signer],
+    [wallet, pending, signer],
   )
 
   const value = useMemo<EscrowCtx>(
@@ -145,9 +135,16 @@ export function EscrowProvider({ children }: { children: ReactNode }) {
       claim: (questId) => {
         void doClaim(questId)
       },
-      switchNetwork: () => switchChain({ chainId: ESCROW_CHAIN_ID }),
+      switchNetwork: () => {
+        setSwitching(true)
+        setClaimError(null)
+        signer
+          .ensureChain()
+          .catch((e: unknown) => setClaimError(describeWalletError(e)))
+          .finally(() => setSwitching(false))
+      },
     }),
-    [configured, mode, reason, wrongNetwork, switching, pausedQ.data, poolQ.data, poolQ.isLoading, poolQ.isError, maskQ.data, isOwner, refresh, pending, error, doClaim, switchChain],
+    [configured, mode, reason, wrongNetwork, switching, pausedQ.data, poolQ.data, poolQ.isLoading, poolQ.isError, maskQ.data, isOwner, refresh, pending, error, doClaim, signer],
   )
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
