@@ -5,6 +5,7 @@ import { usd } from '@/game/format'
 import { CharacterArt } from './CharacterArt'
 import { Bar } from './ui'
 import { WalletChip } from './WalletChip'
+import { SoundToggle } from './SoundToggle'
 import { ModeBadge } from './EscrowBits'
 import { useEscrow } from '@/escrow/EscrowProvider'
 import { formatUnitsFixed } from '@/onchain-money'
@@ -36,7 +37,7 @@ export function Header() {
           <p className="text-[11px] font-semibold text-ink/60">Arc Testnet · {onchain ? 'onchain rewards' : 'rewards simulated'}</p>
         </div>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <div className="hidden items-center gap-1.5 rounded-2xl border-[3px] border-ink bg-white px-3 py-2 sm:flex" title={onchain ? 'Quest Pool (onchain escrow)' : 'Quest Pool (simulated escrow, not onchain)'}>
           <Landmark size={16} />
           <span className="label-caps">Quest Pool</span>
@@ -46,6 +47,7 @@ export function Header() {
           <TokenUSDC variant="branded" size={16} />
           <ModeBadge className="!px-2" />
         </div>
+        <SoundToggle />
         <WalletChip />
       </div>
     </header>

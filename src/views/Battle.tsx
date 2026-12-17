@@ -16,6 +16,7 @@ import {
   type BattleState,
   type Float,
 } from '@/game/battle'
+import { sound } from '@/audio/engine'
 import { useGame } from '@/game/store'
 import { CharacterArt, MonsterArt } from '@/components/CharacterArt'
 import { Bar, SectionTitle } from '@/components/ui'
@@ -84,6 +85,7 @@ export function Battle({ go }: { go: (v: View) => void }) {
       pKey: ref.current.pKey + 1,
       fKey: ref.current.fKey + 1,
     })
+    sound.play(won ? 'win' : 'lose')
     say(won ? `${foe.name} is defeated!` : `${name} is knocked out...`)
     if (alive.current) dispatch({ type: 'battleEnd', won, xp, foe: foe.name })
   }
@@ -107,11 +109,13 @@ export function Battle({ go }: { go: (v: View) => void }) {
       await sleep(700)
     } else {
       set({ fAnim: 'attack', fKey: ref.current.fKey + 1 })
+      sound.play('foeAttack')
       await sleep(380)
       const guarded = ref.current.guard
       const raw = rollFoeHit(foe.atk, stats.def)
       const dmg = guarded ? Math.max(1, Math.round(raw * 0.4)) : raw
       const php = Math.max(0, ref.current.php - dmg)
+      sound.play('hit')
       set({ php, pAnim: 'hurt', pKey: ref.current.pKey + 1 })
       float('p', `${dmg}`, 'dmg')
       say(guarded ? `${name} blocks! Only ${dmg} damage.` : `${foe.name} hits ${name} for ${dmg}.`)
@@ -132,21 +136,25 @@ export function Battle({ go }: { go: (v: View) => void }) {
 
     if (kind === 'heal') {
       const amt = Math.round(cur.pMax * 0.35)
+      sound.play('heal')
       set({ pmp: cur.pmp - HEAL_COST, php: Math.min(cur.pMax, cur.php + amt), pAnim: 'cast', pKey: cur.pKey + 1 })
       float('p', `+${amt}`, 'heal')
       say(`${name} heals ${amt} HP.`)
       await sleep(800)
     } else if (kind === 'defend') {
+      sound.play('defend')
       set({ guard: true, pmp: Math.min(cur.mMax, cur.pmp + DEFEND_MP), pAnim: 'cast', pKey: cur.pKey + 1 })
       float('p', 'Guard', 'info')
       say(`${name} braces for impact.`)
       await sleep(700)
     } else {
       if (skill) {
+        sound.play(kind === 'ultimate' ? 'ultimate' : 'skill')
         set({ pmp: cur.pmp - skill.mp, pAnim: 'cast', pKey: cur.pKey + 1 })
         say(`${name} uses ${skill.name}!`)
         await sleep(520)
       } else {
+        sound.play('attack')
         set({ pAnim: 'attack', pKey: cur.pKey + 1, pmp: Math.min(cur.mMax, cur.pmp + ATTACK_MP) })
         say(`${name} attacks!`)
         await sleep(380)
@@ -157,6 +165,7 @@ export function Battle({ go }: { go: (v: View) => void }) {
         const { dmg, crit } = rollPlayerHit(stats.atk, skill?.mult ?? 1, foe.def, Boolean(skill?.pierce))
         total += dmg
         const fhp = Math.max(0, ref.current.fhp - dmg)
+        sound.play('hit')
         set({ fhp, fAnim: 'hurt', fKey: ref.current.fKey + 1 })
         float('f', `${dmg}`, crit ? 'crit' : 'dmg')
         await sleep(hits > 2 ? 230 : 480)

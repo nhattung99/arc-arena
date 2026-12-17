@@ -1,10 +1,11 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useAccount } from 'wagmi'
 import { QUESTS, type QuestId } from '@/game/data'
 import { HINT, parseIntent } from '@/game/intent'
 import { GameProvider, useGame } from '@/game/store'
 import { shortAddress, usd } from '@/game/format'
 import { EscrowProvider, useEscrow } from '@/escrow/EscrowProvider'
+import { installSoundListeners, sound } from '@/audio/engine'
 import { Header, HudStrip, TabBar, type View } from '@/components/Chrome'
 import { IntentBar, type IntentResult } from '@/components/IntentBar'
 import { Confetti } from '@/components/ui'
@@ -49,6 +50,27 @@ function Game({ name }: { name: string }) {
   const clearFx = useCallback(() => dispatch({ type: 'clearFx' }), [dispatch])
 
   const claimable = QUESTS.filter((q) => state.quests[q.id].status === 'claimable')
+
+  // Reward sounds, driven by real game state changes (never on first render).
+  const prev = useRef({
+    xp: state.xp,
+    fxId: state.fx?.id,
+    status: Object.fromEntries(QUESTS.map((q) => [q.id, state.quests[q.id].status])),
+  })
+  useEffect(() => {
+    const p = prev.current
+    const questDone = QUESTS.some((q) => p.status[q.id] === 'open' && state.quests[q.id].status === 'claimable')
+    const newFx = state.fx && state.fx.id !== p.fxId ? state.fx : null
+    if (newFx?.kind === 'levelup') sound.play('levelup')
+    else if (questDone) sound.play('quest')
+    else if (state.xp > p.xp) sound.play('xp')
+    if (newFx?.kind === 'claim') sound.play('claim')
+    prev.current = {
+      xp: state.xp,
+      fxId: state.fx?.id ?? p.fxId,
+      status: Object.fromEntries(QUESTS.map((q) => [q.id, state.quests[q.id].status])),
+    }
+  }, [state.xp, state.quests, state.fx])
 
   const onQuest = (id: QuestId) => {
     if (id === 'checkin') dispatch({ type: 'checkin' })
@@ -133,6 +155,7 @@ function Game({ name }: { name: string }) {
           {current === 'select' && (
             <Select
               onPick={(id) => {
+                sound.play('select')
                 dispatch({ type: 'select', charId: id })
                 go('arena')
               }}
@@ -162,6 +185,7 @@ function Game({ name }: { name: string }) {
 
 export default function App() {
   const { address } = useAccount()
+  useEffect(() => installSoundListeners(), [])
   const who = address ? address.toLowerCase() : 'guest'
   const name = address ? shortAddress(address) : 'Guest Hero'
   return (

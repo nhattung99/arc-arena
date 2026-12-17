@@ -8,9 +8,9 @@ This is the **project memory** - what Arc Studio remembers about building this a
 
 ## What This App Does
 
-A mini adventure game on Arc Testnet. Pick one of six chibi SVG heroes, do daily quests (check-in, Arc/USDC quiz, turn-based battles), earn XP and simulated USDC rewards from a pre-funded Quest Pool (ArcTask Pay style escrow, mock state), and drive the game with an English/Vietnamese intent bar (ArcShift style).
+A mini adventure game on Arc Testnet. Pick one of six chibi SVG heroes, do daily quests (check-in, Arc/USDC quiz, turn-based battles), earn XP and testnet USDC rewards from a pre-funded Quest Pool (ArcTask Pay style escrow, real onchain with a wallet, simulated without one), and drive the game with an English/Vietnamese intent bar (ArcShift style).
 
-Status: first preview. Rewards, pool and claims are SIMULATED in browser localStorage. No contract is deployed and no wallet signature or transaction is requested. Wallet connect only reads the Arc Testnet USDC balance.
+Status: live on Arc Testnet. With a wallet connected, rewards and claims are real transactions against the deployed `QuestPoolEscrow`; without a wallet the game runs in simulated mode (browser localStorage, nothing is sent).
 
 ## Tech Stack
 
@@ -54,5 +54,5 @@ bun run dev
 - Constructor: usdc `0x3600000000000000000000000000000000000000`, owner `0x4c562b4590A5c1E90Bd4aC0d5c229492358Db0eB` (the owner's own wallet, not the platform deployer)
 - Source `contracts/QuestPoolEscrow.sol`, tests `contracts/test/QuestPoolEscrow.t.sol` (61 passing).
 - Frontend: `src/escrow/` + `src/components/FundPool.tsx`. Address read from `VITE_QUEST_POOL_ESCROW_ADDRESS` (`.env`, gitignored; template in `.env.example`). Onchain mode = address set AND wallet connected; otherwise simulated.
-- Pool funding (50 testnet USDC: approve exactly 50, then `fund`) must be signed by the owner in their own wallet. The agent never signs it.
+- Pool funded: the owner funded the pool with 50 testnet USDC (verified onchain: poolBalance 50.00 USDC, allowance 0). Fund tx: `0x70df54e3dd64594f08390e33f14691684c14cf68e7d5ee9e6b0b2ccc2e8232c8` (https://explorer.testnet.arc.io/tx/0x70df54e3dd64594f08390e33f14691684c14cf68e7d5ee9e6b0b2ccc2e8232c8). The agent never signs transactions; the owner signs in their own wallet.
 - Trust model: quest completion is not verified by the contract (frontend gating only); keep the pool small, use `pause()` if abused.
