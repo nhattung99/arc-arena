@@ -34,7 +34,7 @@ export function WalletChip() {
           type="button"
           onClick={show}
           className="btn btn-white !min-h-[44px] !gap-2 !px-3"
-          title={isConnected ? 'Wallet connected (read-only, no transactions)' : 'Connect a wallet to see your Arc Testnet USDC balance'}
+          title={isConnected ? 'Wallet connected. Transactions are only sent when you confirm them in your wallet.' : 'Connect a wallet to see your Arc Testnet USDC balance'}
         >
           <Wallet size={16} />
           {isConnected && address ? (

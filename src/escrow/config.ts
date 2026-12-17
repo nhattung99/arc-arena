@@ -40,14 +40,36 @@ export const escrowAbi = parseAbi([
   'error EnforcedPause()',
 ])
 
-/** Turns a wallet or RPC error into short, friendly text. Returns null for a plain user cancel. */
-export function friendlyClaimError(err: unknown): string | null {
-  const msg = (err instanceof Error ? err.message : String(err)).toLowerCase()
-  if (msg.includes('user rejected') || msg.includes('user denied') || msg.includes('rejected the request')) return null
-  if (msg.includes('alreadyclaimed')) return 'Already claimed today. Đã nhận hôm nay rồi.'
-  if (msg.includes('insufficientpool')) return 'The pool is out of funds. Quỹ thưởng đã hết.'
-  if (msg.includes('enforcedpause') || msg.includes('paused')) return 'The pool is paused. Quỹ đang tạm dừng.'
-  if (msg.includes('insufficient funds')) return 'Not enough gas. Fetch test USDC from the sidebar faucet.'
-  if (msg.includes('chain') && msg.includes('mismatch')) return 'Wrong network. Switch to Arc Testnet.'
-  return 'The claim did not go through. Please try again.'
+export function isUserRejection(err: unknown): boolean {
+  const e = err as { code?: number; cause?: { code?: number }; message?: string } | undefined
+  const msg = (e?.message ?? '').toLowerCase()
+  return e?.code === 4001 || e?.cause?.code === 4001 || msg.includes('user rejected') || msg.includes('user denied') || msg.includes('rejected the request')
+}
+
+/**
+ * Describes a wallet or RPC failure: a short bilingual headline plus the real error text
+ * from the wallet or contract, so a failure is never hidden behind a generic message.
+ * Returns null for a plain user cancel.
+ */
+export function describeWalletError(err: unknown): string | null {
+  if (isUserRejection(err)) return null
+  const e = err as { name?: string; shortMessage?: string; message?: string; details?: string; code?: number; cause?: { message?: string } } | undefined
+  const raw = `${e?.shortMessage ?? ''} ${e?.details ?? ''} ${e?.cause?.message ?? ''} ${e?.message ?? ''}`.toLowerCase()
+
+  let title = 'The wallet request failed. Yêu cầu ví thất bại.'
+  if (raw.includes('alreadyclaimed')) title = 'Already claimed today. Đã nhận hôm nay rồi.'
+  else if (raw.includes('insufficientpool')) title = 'The pool is out of funds. Quỹ thưởng đã hết.'
+  else if (raw.includes('enforcedpause')) title = 'The pool is paused. Quỹ đang tạm dừng.'
+  else if (raw.includes('chain') && (raw.includes('mismatch') || raw.includes('does not match'))) title = 'Wallet is on another network. Ví đang ở mạng khác.'
+  else if (raw.includes('insufficient funds') || raw.includes('exceeds balance')) title = 'Not enough USDC for gas. Không đủ USDC trả phí.'
+  else if (raw.includes('reconnecting') || raw.includes('not connected')) title = 'Wallet is not ready. Reconnect it and retry. Ví chưa sẵn sàng, hãy kết nối lại.'
+  else if (raw.includes('not been authorized') || raw.includes('unauthorized')) title = 'The wallet has not authorized this site. Open the wallet and connect this site. Ví chưa cấp quyền cho trang này.'
+
+  const detail = [e?.name, e?.shortMessage ?? e?.message, e?.code !== undefined ? `code ${e.code}` : '']
+    .filter(Boolean)
+    .join(': ')
+    .replace(/\s+/g, ' ')
+    .slice(0, 320)
+  console.error('[arc-arena] wallet request failed', err)
+  return detail ? `${title} Details: ${detail}` : title
 }

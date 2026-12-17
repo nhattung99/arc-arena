@@ -4,7 +4,8 @@ import { TokenUSDC } from '@web3icons/react'
 import { toast } from 'sonner'
 import { erc20Abi, type Address, type Hex } from 'viem'
 import { useAccount, useReadContract, useWaitForTransactionReceipt, useWriteContract } from 'wagmi'
-import { ESCROW_CHAIN_ID, escrowAbi } from '@/escrow/config'
+import { ESCROW_CHAIN_ID, describeWalletError, escrowAbi } from '@/escrow/config'
+import { useSigner } from '@/escrow/useSigner'
 import { useEscrow } from '@/escrow/EscrowProvider'
 import { USDC_DECIMALS, getUsdc } from '@/onchain-facts'
 import { formatUnitsFixed, parseUsdc } from '@/onchain-money'
@@ -34,6 +35,7 @@ export function FundPool() {
   const [err, setErr] = useState<string | null>(null)
   const handled = useRef<string | undefined>(undefined)
   const { writeContractAsync } = useWriteContract()
+  const signer = useSigner()
 
   const amount = useMemo(() => parseAmount(text), [text])
   const token = usdcFact?.address as Address | undefined
@@ -90,17 +92,15 @@ export function FundPool() {
     setErr(null)
     setTx({ kind })
     try {
+      const { account, connector } = await signer.prepare()
       const hash =
         kind === 'approve'
-          ? await writeContractAsync({ address: token, abi: erc20Abi, functionName: 'approve', args: [e.contract, amount], chainId: ESCROW_CHAIN_ID })
-          : await writeContractAsync({ address: e.contract, abi: escrowAbi, functionName: 'fund', args: [amount], chainId: ESCROW_CHAIN_ID })
+          ? await writeContractAsync({ account, connector, address: token, abi: erc20Abi, functionName: 'approve', args: [e.contract, amount], chainId: ESCROW_CHAIN_ID })
+          : await writeContractAsync({ account, connector, address: e.contract, abi: escrowAbi, functionName: 'fund', args: [amount], chainId: ESCROW_CHAIN_ID })
       setTx({ kind, hash })
     } catch (error) {
       setTx(null)
-      const m = (error instanceof Error ? error.message : '').toLowerCase()
-      if (!m.includes('user rejected') && !m.includes('user denied') && !m.includes('rejected the request')) {
-        setErr('The transaction was not sent. Please try again. Giao dịch chưa được gửi.')
-      }
+      setErr(describeWalletError(error))
     }
   }
 
@@ -154,18 +154,18 @@ export function FundPool() {
           </button>
         ) : (
           <div className="grid gap-2">
-            <button type="button" className="btn btn-sky" disabled={busy || !amount || approved} onClick={() => void send('approve')}>
+            <button type="button" className="btn btn-sky" disabled={busy || !signer.ready || !amount || approved} onClick={() => void send('approve')}>
               {busy && tx?.kind === 'approve' ? <Loader2 size={16} className="animate-spin" /> : approved ? <Check size={16} /> : <Coins size={16} />}
               {approved ? `1. Approved ${shown} USDC · Đã cho phép` : `1. Approve exactly ${shown} USDC · Cho phép`}
             </button>
-            <button type="button" className="btn btn-mint shine" disabled={busy || !amount || !approved || !enough || e.paused} onClick={() => void send('fund')}>
+            <button type="button" className="btn btn-mint shine" disabled={busy || !signer.ready || !amount || !approved || !enough || e.paused} onClick={() => void send('fund')}>
               {busy && tx?.kind === 'fund' ? <Loader2 size={16} className="animate-spin" /> : <Landmark size={16} />}
               2. Fund pool {shown} USDC · Nạp quỹ
             </button>
           </div>
         )}
         {status && <p role="status" className="rounded-xl bg-sky/25 p-2.5 text-xs font-bold text-pretty">{status}</p>}
-        {err && <p role="alert" className="rounded-xl border-2 border-ink bg-coral/20 p-2.5 text-xs font-bold text-pretty">{err}</p>}
+        {err && <p role="alert" className="break-words rounded-xl border-2 border-ink bg-coral/20 p-2.5 text-xs font-bold text-pretty">{err}</p>}
       </div>
     </section>
   )

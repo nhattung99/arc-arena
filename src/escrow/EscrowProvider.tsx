@@ -4,7 +4,8 @@ import { useAccount, useReadContract, useSwitchChain, useWaitForTransactionRecei
 import type { Address, Hex } from 'viem'
 import { useGame } from '@/game/store'
 import type { QuestId } from '@/game/data'
-import { ESCROW_ADDRESS, ESCROW_CHAIN_ID, QUEST_INDEX, escrowAbi, friendlyClaimError } from './config'
+import { ESCROW_ADDRESS, ESCROW_CHAIN_ID, QUEST_INDEX, describeWalletError, escrowAbi } from './config'
+import { useSigner } from './useSigner'
 
 export type EscrowMode = 'onchain' | 'simulated'
 
@@ -40,6 +41,7 @@ export function EscrowProvider({ children }: { children: ReactNode }) {
   const { address: wallet, chainId, isConnected } = useAccount()
   const { switchChain, isPending: switching } = useSwitchChain()
   const { writeContractAsync } = useWriteContract()
+  const signer = useSigner()
 
   const configured = Boolean(ESCROW_ADDRESS)
   const base = { address: ESCROW_ADDRESS, abi: escrowAbi, chainId: ESCROW_CHAIN_ID } as const
@@ -103,7 +105,10 @@ export function EscrowProvider({ children }: { children: ReactNode }) {
       setClaimError(null)
       setAttempt({ questId })
       try {
+        const { account, connector } = await signer.prepare()
         const h = await writeContractAsync({
+          account,
+          connector,
           address: ESCROW_ADDRESS,
           abi: escrowAbi,
           functionName: 'claim',
@@ -113,11 +118,11 @@ export function EscrowProvider({ children }: { children: ReactNode }) {
         setAttempt({ questId, hash: h })
       } catch (e) {
         setAttempt(null)
-        const msg = friendlyClaimError(e)
+        const msg = describeWalletError(e)
         if (msg) setClaimError(msg)
       }
     },
-    [wallet, pending, writeContractAsync],
+    [wallet, pending, writeContractAsync, signer],
   )
 
   const value = useMemo<EscrowCtx>(
