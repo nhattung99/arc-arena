@@ -2,7 +2,7 @@
 
 A mini adventure game on Arc Testnet. Pick a chibi hero, do daily quests (check-in, an Arc and USDC quiz, turn-based monster battles), earn XP and claim testnet USDC rewards from a Quest Pool.
 
-Live demo: https://arc-arena-game.netlify.app
+Live demo: https://arc-arena-gamma.vercel.app/ (primary) - Mirror: https://arc-arena-game.netlify.app
 
 > **Rewards are real testnet USDC when a wallet is connected.** The escrow contract is deployed on Arc Testnet. With a wallet connected, the Quest Pool shows the real onchain balance and each claim is a real transaction. Without a wallet, the game stays in simulated mode and nothing is sent. Only testnet USDC is involved, which has no real value.
 >
