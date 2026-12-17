@@ -1,13 +1,21 @@
-import { ArrowRight, Coins, Landmark, ShieldCheck } from 'lucide-react'
+import { ArrowRight, Coins, ExternalLink, Landmark, Network, PauseCircle, ShieldCheck, Wallet } from 'lucide-react'
 import { TokenUSDC } from '@web3icons/react'
 import { QUESTS, QUEST_POOL_START, type QuestId } from '@/game/data'
 import { useGame } from '@/game/store'
-import { usd } from '@/game/format'
+import { shortAddress, usd } from '@/game/format'
+import { USDC_DECIMALS, buildAddressExplorerUrl } from '@/onchain-facts'
+import { formatUnitsFixed } from '@/onchain-money'
+import { ESCROW_CHAIN_ID } from '@/escrow/config'
+import { useEscrow } from '@/escrow/EscrowProvider'
+import { ModeBadge } from '@/components/EscrowBits'
+import { FundPool } from '@/components/FundPool'
 import { QuestRow } from '@/components/QuestRow'
 import { Bar, SectionTitle } from '@/components/ui'
 
 export function Quests({ onQuest }: { onQuest: (id: QuestId) => void }) {
   const { state, dispatch } = useGame()
+  const escrow = useEscrow()
+  const onchain = escrow.mode === 'onchain'
   const claimable = QUESTS.filter((q) => state.quests[q.id].status === 'claimable')
   const claimableTotal = claimable.reduce((sum, q) => sum + q.reward, 0)
   const steps = [
@@ -30,17 +38,63 @@ export function Quests({ onQuest }: { onQuest: (id: QuestId) => void }) {
         <section className="card overflow-hidden" aria-label="Quest pool escrow">
           <div className="flex items-center justify-between border-b-[3px] border-ink bg-sun px-4 py-2">
             <span className="flex items-center gap-2 font-display text-sm font-bold"><Landmark size={16} /> Quest Pool</span>
-            <span className="label-caps rounded-full border-2 border-ink bg-white px-2.5 py-0.5 !text-ink">Simulated</span>
+            <ModeBadge />
           </div>
           <div className="grid gap-3 p-4">
-            <div>
-              <p className="label-caps">Pre-funded escrow balance</p>
-              <p className="num flex items-center gap-2 font-display text-4xl font-bold" style={{ letterSpacing: '-0.03em' }}>
-                <TokenUSDC variant="branded" size={30} />
-                {usd(state.pool)}
+            {onchain ? (
+              <div>
+                <p className="label-caps">Escrow pool balance (onchain)</p>
+                <p className="num flex items-center gap-2 font-display text-4xl font-bold" style={{ letterSpacing: '-0.03em' }}>
+                  <TokenUSDC variant="branded" size={30} />
+                  {escrow.poolLoading ? '...' : escrow.poolFailed || escrow.pool === undefined ? 'Unavailable' : formatUnitsFixed(escrow.pool, USDC_DECIMALS, 2)}
+                </p>
+                {escrow.contract && (
+                  <a className="mt-1 inline-flex items-center gap-1 text-xs font-bold underline" href={buildAddressExplorerUrl(ESCROW_CHAIN_ID, escrow.contract)} target="_blank" rel="noopener noreferrer">
+                    Contract {shortAddress(escrow.contract)} <ExternalLink size={12} />
+                  </a>
+                )}
+              </div>
+            ) : (
+              <>
+                <div>
+                  <p className="label-caps">Pre-funded escrow balance (simulated)</p>
+                  <p className="num flex items-center gap-2 font-display text-4xl font-bold" style={{ letterSpacing: '-0.03em' }}>
+                    <TokenUSDC variant="branded" size={30} />
+                    {usd(state.pool)}
+                  </p>
+                </div>
+                <Bar value={state.pool} max={QUEST_POOL_START} color="linear-gradient(90deg,#5fe3a1,#7cc8ff)" label="Pool remaining" text={`${usd(state.pool)} / ${usd(QUEST_POOL_START)}`} />
+              </>
+            )}
+
+            {escrow.configured && !onchain && (
+              <p className="card-soft flex items-center gap-2 p-2.5 text-xs font-semibold">
+                <Wallet size={14} className="shrink-0" />
+                <span className="num">
+                  Onchain pool: {escrow.pool === undefined ? '...' : `${formatUnitsFixed(escrow.pool, USDC_DECIMALS, 2)} USDC`}. Connect a wallet to claim for real. Kết nối ví để nhận thưởng thật.
+                </span>
               </p>
-            </div>
-            <Bar value={state.pool} max={QUEST_POOL_START} color="linear-gradient(90deg,#5fe3a1,#7cc8ff)" label="Pool remaining" text={`${usd(state.pool)} / ${usd(QUEST_POOL_START)}`} />
+            )}
+            {!escrow.configured && (
+              <p className="card-soft p-2.5 text-xs font-semibold text-pretty">The escrow contract is not deployed yet, so you are playing in simulated mode.</p>
+            )}
+            {onchain && escrow.wrongNetwork && (
+              <div className="rounded-xl border-2 border-ink bg-sun/40 p-3 text-xs font-semibold">
+                Your wallet is on the wrong network. Switch to Arc Testnet to claim.
+                <button type="button" className="btn btn-sun mt-2 w-full" disabled={escrow.switching} onClick={escrow.switchNetwork}>
+                  <Network size={16} /> {escrow.switching ? 'Switching...' : 'Switch to Arc Testnet'}
+                </button>
+              </div>
+            )}
+            {onchain && escrow.paused && (
+              <p className="flex items-center gap-2 rounded-xl border-2 border-ink bg-coral/20 p-3 text-xs font-bold">
+                <PauseCircle size={16} className="shrink-0" /> The pool is paused by its owner. Claims are blocked for now. Quỹ đang tạm dừng.
+              </p>
+            )}
+            {onchain && !escrow.paused && escrow.pool !== undefined && escrow.pool < BigInt(QUESTS[0].reward) && (
+              <p className="rounded-xl border-2 border-ink bg-sun/40 p-3 text-xs font-bold">The pool is almost empty, so some claims may fail until it is refilled. Quỹ sắp hết.</p>
+            )}
+
             <div className="grid grid-cols-2 gap-2">
               <div className="card-soft p-3">
                 <p className="label-caps">Claimable</p>
@@ -51,16 +105,28 @@ export function Quests({ onQuest }: { onQuest: (id: QuestId) => void }) {
                 <p className="num font-display text-xl font-bold">{usd(state.rewards)}</p>
               </div>
             </div>
-            <button type="button" className="btn btn-mint shine min-h-[52px] text-base" disabled={claimable.length === 0} onClick={() => dispatch({ type: 'claimAll' })}>
-              <Coins size={18} />
-              {claimable.length ? `Claim all (${claimable.length}) · Nhận thưởng` : 'Nothing to claim yet'}
-            </button>
+
+            {onchain ? (
+              <p className="text-xs font-semibold text-ink/70 text-pretty">Claim each quest from the board. Every claim is one wallet transaction on Arc Testnet (gas is paid in USDC).</p>
+            ) : (
+              <button type="button" className="btn btn-mint shine min-h-[52px] text-base" disabled={claimable.length === 0} onClick={() => dispatch({ type: 'claimAll' })}>
+                <Coins size={18} />
+                {claimable.length ? `Claim all (${claimable.length}) · Nhận thưởng` : 'Nothing to claim yet'}
+              </button>
+            )}
+            {escrow.error && (
+              <p role="alert" className="rounded-xl border-2 border-ink bg-coral/20 p-3 text-xs font-bold text-pretty">{escrow.error}</p>
+            )}
             <p className="flex items-start gap-2 text-xs text-ink/65 text-pretty">
               <ShieldCheck size={14} className="mt-0.5 shrink-0" />
-              Preview only: the pool, claims and balances are simulated in this browser. No contract is deployed and no wallet signature or transaction is requested.
+              {onchain
+                ? 'Onchain mode: claims are real USDC transfers on Arc Testnet. Quest completion is checked by the app, not by the contract.'
+                : 'Simulated mode: the pool, claims and balances live in this browser. No wallet signature or transaction is requested.'}
             </p>
           </div>
         </section>
+
+        {onchain && <FundPool />}
 
         <section className="card p-4" aria-label="How rewards work">
           <SectionTitle title="How rewards flow" vi="Cách nhận thưởng" />

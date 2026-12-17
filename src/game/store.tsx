@@ -14,6 +14,7 @@ import {
   type QuestId,
   type Stats,
 } from './data'
+import { usd } from './format'
 
 export type QuestStatus = 'open' | 'claimable' | 'claimed'
 
@@ -33,7 +34,9 @@ export interface ClaimEntry {
   id: string
   ts: number
   title: string
-  amount: number // micro-USDC, simulated
+  amount: number // micro-USDC
+  source?: 'simulated' | 'onchain'
+  tx?: string
 }
 
 export interface Fx {
@@ -67,6 +70,7 @@ export type Action =
   | { type: 'battleEnd'; won: boolean; xp: number; foe: string }
   | { type: 'claim'; questId: QuestId }
   | { type: 'claimAll' }
+  | { type: 'claimOnchain'; questId: QuestId; tx: string }
   | { type: 'upgrade'; stat: keyof Stats }
   | { type: 'clearFx' }
   | { type: 'reset' }
@@ -135,7 +139,7 @@ function claimOne(s: GameState, id: QuestId): GameState {
     pool: s.pool - def.reward,
     rewards: s.rewards + def.reward,
     quests: { ...s.quests, [id]: { ...q, status: 'claimed' } },
-    claimLog: [{ id: uid(), ts: Date.now(), title: def.title, amount: def.reward }, ...s.claimLog].slice(0, 40),
+    claimLog: [{ id: uid(), ts: Date.now(), title: def.title, amount: def.reward, source: 'simulated' as const }, ...s.claimLog].slice(0, 40),
   }
 }
 
@@ -174,6 +178,18 @@ export function reducer(s: GameState, a: Action): GameState {
       let next = s
       for (const q of QUESTS) next = claimOne(next, q.id)
       return next === s ? s : { ...next, fx: { id: Date.now(), kind: 'claim', label: 'Rewards claimed' } }
+    }
+    case 'claimOnchain': {
+      const q = s.quests[a.questId]
+      if (q.status !== 'claimable') return s
+      const def = questDef(a.questId)
+      return {
+        ...s,
+        rewards: s.rewards + def.reward,
+        quests: { ...s.quests, [a.questId]: { ...q, status: 'claimed' } },
+        claimLog: [{ id: uid(), ts: Date.now(), title: def.title, amount: def.reward, source: 'onchain' as const, tx: a.tx }, ...s.claimLog].slice(0, 40),
+        fx: { id: Date.now(), kind: 'claim', label: `+${usd(def.reward)} USDC onchain` },
+      }
     }
     case 'upgrade': {
       if (s.points < 1) return s

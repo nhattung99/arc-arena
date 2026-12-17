@@ -3,7 +3,7 @@ import { TokenUSDC } from '@web3icons/react'
 import { arcTestnet } from 'viem/chains'
 import { useGame } from '@/game/store'
 import { stamp, usd } from '@/game/format'
-import { buildAddressExplorerUrl } from '@/onchain-facts'
+import { buildAddressExplorerUrl, buildTxExplorerUrl } from '@/onchain-facts'
 import { CharacterArt } from '@/components/CharacterArt'
 import { SectionTitle } from '@/components/ui'
 import { useWalletUsdc } from '@/components/WalletChip'
@@ -76,7 +76,7 @@ export function Profile({ name }: { name: string }) {
 
       <div className="grid content-start gap-5">
         <section className="card p-4" aria-label="Reward history">
-          <SectionTitle title="Reward history" vi="Lịch sử nhận thưởng" right={<span className="label-caps rounded-full border-2 border-ink/20 px-3 py-1">Simulated</span>} />
+          <SectionTitle title="Reward history" vi="Lịch sử nhận thưởng" right={<span className="label-caps rounded-full border-2 border-ink/20 px-3 py-1">Simulated + onchain</span>} />
           {state.claimLog.length === 0 ? (
             <p className="card-soft p-4 text-sm text-ink/65">No claims yet. Complete a quest, then claim its USDC reward.</p>
           ) : (
@@ -85,7 +85,15 @@ export function Profile({ name }: { name: string }) {
                 <li key={c.id} className="card-soft flex items-center justify-between gap-3 p-3">
                   <div>
                     <p className="font-display text-sm font-bold">{c.title}</p>
-                    <p className="text-xs text-ink/60">{stamp(c.ts)}</p>
+                    <p className="flex flex-wrap items-center gap-2 text-xs text-ink/60">
+                      {stamp(c.ts)}
+                      <span className={`label-caps rounded-full border-2 border-ink/20 px-2 py-0 ${c.source === 'onchain' ? 'bg-mint/50' : 'bg-white'}`}>{c.source === 'onchain' ? 'Onchain' : 'Simulated'}</span>
+                      {c.tx && (
+                        <a className="inline-flex items-center gap-1 font-bold underline" href={buildTxExplorerUrl(arcTestnet.id, c.tx)} target="_blank" rel="noopener noreferrer">
+                          Tx <ExternalLink size={11} />
+                        </a>
+                      )}
+                    </p>
                   </div>
                   <p className="num flex items-center gap-1 font-display text-sm font-bold text-[#157a4b]">
                     <TokenUSDC variant="branded" size={14} /> +{usd(c.amount)}

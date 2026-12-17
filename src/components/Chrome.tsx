@@ -5,6 +5,10 @@ import { usd } from '@/game/format'
 import { CharacterArt } from './CharacterArt'
 import { Bar } from './ui'
 import { WalletChip } from './WalletChip'
+import { ModeBadge } from './EscrowBits'
+import { useEscrow } from '@/escrow/EscrowProvider'
+import { formatUnitsFixed } from '@/onchain-money'
+import { USDC_DECIMALS } from '@/onchain-facts'
 
 export type View = 'select' | 'arena' | 'quests' | 'quiz' | 'battle' | 'hero' | 'ranks' | 'profile'
 
@@ -19,6 +23,8 @@ export const NAV: { id: Exclude<View, 'select' | 'quiz'>; label: string; vi: str
 
 export function Header() {
   const { state } = useGame()
+  const escrow = useEscrow()
+  const onchain = escrow.mode === 'onchain'
   return (
     <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 pt-4">
       <div className="flex items-center gap-3">
@@ -27,15 +33,18 @@ export function Header() {
         </div>
         <div className="leading-tight">
           <h1 className="font-display text-xl font-bold text-ink" style={{ letterSpacing: '-0.03em' }}>Arc Arena</h1>
-          <p className="text-[11px] font-semibold text-ink/60">Arc Testnet preview · rewards simulated</p>
+          <p className="text-[11px] font-semibold text-ink/60">Arc Testnet · {onchain ? 'onchain rewards' : 'rewards simulated'}</p>
         </div>
       </div>
       <div className="flex items-center gap-2">
-        <div className="hidden items-center gap-1.5 rounded-2xl border-[3px] border-ink bg-white px-3 py-2 sm:flex" title="Quest Pool (simulated escrow, not onchain)">
+        <div className="hidden items-center gap-1.5 rounded-2xl border-[3px] border-ink bg-white px-3 py-2 sm:flex" title={onchain ? 'Quest Pool (onchain escrow)' : 'Quest Pool (simulated escrow, not onchain)'}>
           <Landmark size={16} />
           <span className="label-caps">Quest Pool</span>
-          <span className="num font-display text-sm font-bold">{usd(state.pool)}</span>
+          <span className="num font-display text-sm font-bold">
+            {onchain ? (escrow.pool === undefined ? '...' : formatUnitsFixed(escrow.pool, USDC_DECIMALS, 2)) : usd(state.pool)}
+          </span>
           <TokenUSDC variant="branded" size={16} />
+          <ModeBadge className="!px-2" />
         </div>
         <WalletChip />
       </div>

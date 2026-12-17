@@ -4,7 +4,9 @@ A mini adventure game on Arc Testnet. Pick a chibi hero, do daily quests (check-
 
 Live demo: https://arc-arena-game.netlify.app
 
-> **Simulated rewards.** The Quest Pool (escrow), quest rewards and claims are simulated in your browser and are **not onchain yet**. No contract is deployed, no wallet signature or transaction is requested, and no gas is spent. Connecting a wallet only reads your Arc Testnet USDC balance.
+> **Rewards are real testnet USDC when a wallet is connected.** The escrow contract is deployed on Arc Testnet. With a wallet connected, the Quest Pool shows the real onchain balance and each claim is a real transaction. Without a wallet, the game stays in simulated mode and nothing is sent. Only testnet USDC is involved, which has no real value.
+>
+> The pool owner funds it with **50 testnet USDC**: this still needs the owner to sign in their own wallet.
 
 Built with [Arc Studio](https://studio.arc.io)
 
@@ -16,6 +18,8 @@ Built with [Arc Studio](https://studio.arc.io)
 - Command bar that understands English and Vietnamese (for example "battle a monster" or "đánh quái")
 - Leaderboard, player profile, quest and reward history
 - Wallet connect with a read-only Arc Testnet USDC balance
+- Onchain mode: with a wallet connected, quest rewards are claimed from the real escrow pool on Arc Testnet. Without a wallet, the game stays in simulated mode
+- Owner-only Fund pool panel (approve, then fund) shown when the connected wallet is the pool owner
 
 ## Tech stack
 
@@ -32,6 +36,16 @@ bun run dev
 
 Other scripts: `bun run check` (lint and typecheck).
 
+## Smart contract
+
+`QuestPoolEscrow` on **Arc Testnet** (chain ID 5042002):
+
+- Address: `0xCE722663a67962B6c37539E9E7866520FcfdDEEC` ([explorer](https://explorer.testnet.arc.io/address/0xCE722663a67962B6c37539E9E7866520FcfdDEEC))
+- Reward token: Arc Testnet USDC (`0x3600000000000000000000000000000000000000`, 6 decimals)
+- Owner: `0x4c562b4590A5c1E90Bd4aC0d5c229492358Db0eB`
+
+The owner funds the pool, players claim a fixed reward per quest once per UTC day (check-in 0.05, quiz 0.10, monster hunt 0.15, triple victory 0.20 USDC), and the owner can pause or withdraw. Quest completion is checked by the app, not by the contract, so keep the pool small. Source: `contracts/QuestPoolEscrow.sol`. Tests: `bun run contracts:test` (requires [Foundry](https://book.getfoundry.sh)).
+
 ## Environment variables
 
-None.
+- `VITE_QUEST_POOL_ESCROW_ADDRESS` (optional): public address of the deployed `QuestPoolEscrow` on Arc Testnet (see `.env.example`). Leave empty to run in simulated mode only.

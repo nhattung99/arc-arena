@@ -1,8 +1,9 @@
-import { Check, Coins, Gift, Star } from 'lucide-react'
+import { Check, Gift, Star } from 'lucide-react'
 import { TokenUSDC } from '@web3icons/react'
 import type { QuestDef, QuestId } from '@/game/data'
 import { useGame } from '@/game/store'
 import { usd } from '@/game/format'
+import { ClaimButton } from './EscrowBits'
 
 const ACTION_LABEL: Record<QuestId, string> = {
   checkin: 'Check in',
@@ -12,7 +13,7 @@ const ACTION_LABEL: Record<QuestId, string> = {
 }
 
 export function QuestRow({ def, onAction }: { def: QuestDef; onAction: (id: QuestId) => void }) {
-  const { state, dispatch } = useGame()
+  const { state } = useGame()
   const q = state.quests[def.id]
   return (
     <li className="card-soft flex flex-wrap items-center gap-3 p-3">
@@ -40,12 +41,7 @@ export function QuestRow({ def, onAction }: { def: QuestDef; onAction: (id: Ques
           {ACTION_LABEL[def.id]}
         </button>
       )}
-      {q.status === 'claimable' && (
-        <button type="button" className="btn btn-mint shine" onClick={() => dispatch({ type: 'claim', questId: def.id })}>
-          <Coins size={16} />
-          Claim · Nhận thưởng
-        </button>
-      )}
+      {q.status === 'claimable' && <ClaimButton questId={def.id} />}
       {q.status === 'claimed' && <span className="label-caps rounded-full border-2 border-ink/20 px-3 py-1.5">Claimed</span>}
     </li>
   )

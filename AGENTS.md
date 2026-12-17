@@ -46,3 +46,13 @@ Status: first preview. Rewards, pool and claims are SIMULATED in browser localSt
 bun install
 bun run dev
 ```
+
+## Escrow contract (DEPLOYED, Arc Testnet)
+
+- `QuestPoolEscrow`: `0xCE722663a67962B6c37539E9E7866520FcfdDEEC` (chain ID 5042002)
+- Deploy tx: `0x11065a6faa4fd25710b9d01252e8a3842dd1252b657b8885a1ab84bc7985ab2e`
+- Constructor: usdc `0x3600000000000000000000000000000000000000`, owner `0x4c562b4590A5c1E90Bd4aC0d5c229492358Db0eB` (the owner's own wallet, not the platform deployer)
+- Source `contracts/QuestPoolEscrow.sol`, tests `contracts/test/QuestPoolEscrow.t.sol` (61 passing).
+- Frontend: `src/escrow/` + `src/components/FundPool.tsx`. Address read from `VITE_QUEST_POOL_ESCROW_ADDRESS` (`.env`, gitignored; template in `.env.example`). Onchain mode = address set AND wallet connected; otherwise simulated.
+- Pool funding (50 testnet USDC: approve exactly 50, then `fund`) must be signed by the owner in their own wallet. The agent never signs it.
+- Trust model: quest completion is not verified by the contract (frontend gating only); keep the pool small, use `pause()` if abused.

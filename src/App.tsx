@@ -4,6 +4,7 @@ import { QUESTS, type QuestId } from '@/game/data'
 import { HINT, parseIntent } from '@/game/intent'
 import { GameProvider, useGame } from '@/game/store'
 import { shortAddress, usd } from '@/game/format'
+import { EscrowProvider, useEscrow } from '@/escrow/EscrowProvider'
 import { Header, HudStrip, TabBar, type View } from '@/components/Chrome'
 import { IntentBar, type IntentResult } from '@/components/IntentBar'
 import { Confetti } from '@/components/ui'
@@ -38,6 +39,7 @@ function Clouds() {
 
 function Game({ name }: { name: string }) {
   const { state, derived, dispatch } = useGame()
+  const escrow = useEscrow()
   const [view, setView] = useState<View>(state.charId ? 'arena' : 'select')
 
   const go = useCallback((v: View) => {
@@ -66,6 +68,14 @@ function Game({ name }: { name: string }) {
       case 'claim': {
         go('quests')
         if (claimable.length === 0) return { ok: false, message: 'Nothing to claim yet. Complete a quest first.' }
+        if (escrow.mode === 'onchain') {
+          const next = claimable.find((q) => !escrow.claimedToday(q.id))
+          if (escrow.wrongNetwork) return { ok: false, message: 'Switch your wallet to Arc Testnet, then claim again.' }
+          if (escrow.paused) return { ok: false, message: 'The pool is paused by its owner. Claims are blocked for now.' }
+          if (!next) return { ok: false, message: 'Those rewards were already claimed onchain today.' }
+          escrow.claim(next.id)
+          return { ok: true, message: `Claiming ${next.title} onchain. Confirm in your wallet. Xác nhận trong ví.` }
+        }
         const total = claimable.reduce((s, q) => s + q.reward, 0)
         dispatch({ type: 'claimAll' })
         return { ok: true, message: `Claimed ${claimable.length} reward${claimable.length > 1 ? 's' : ''} (${usd(total)} USDC, simulated). Nhận thưởng thành công!` }
@@ -138,7 +148,11 @@ function Game({ name }: { name: string }) {
         </main>
 
         <footer className="mx-auto mt-4 max-w-6xl px-4 pb-10 text-center text-xs font-semibold text-ink/55">
-          Arc Arena preview build on Arc Testnet. Quest Pool, claims and rewards are simulated in your browser. No contract is deployed and no signature or transaction is requested.
+          {escrow.mode === 'onchain'
+            ? 'Arc Arena on Arc Testnet. Onchain mode: claims are real testnet USDC transfers from the escrow contract. Quest completion is checked by the app.'
+            : escrow.configured
+              ? 'Arc Arena on Arc Testnet. Simulated mode until a wallet is connected: rewards and claims stay in your browser, with no signature or transaction.'
+              : 'Arc Arena preview build on Arc Testnet. Quest Pool, claims and rewards are simulated in your browser. No contract is deployed and no signature or transaction is requested.'}
         </footer>
       </div>
       {state.fx && <Confetti fx={state.fx} onDone={clearFx} />}
@@ -152,7 +166,9 @@ export default function App() {
   const name = address ? shortAddress(address) : 'Guest Hero'
   return (
     <GameProvider key={who} who={who}>
-      <Game name={name} />
+      <EscrowProvider>
+        <Game name={name} />
+      </EscrowProvider>
     </GameProvider>
   )
 }
