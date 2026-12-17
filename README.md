@@ -6,7 +6,7 @@ Live demo: https://arc-arena-game.netlify.app
 
 > **Rewards are real testnet USDC when a wallet is connected.** The escrow contract is deployed on Arc Testnet. With a wallet connected, the Quest Pool shows the real onchain balance and each claim is a real transaction. Without a wallet, the game stays in simulated mode and nothing is sent. Only testnet USDC is involved, which has no real value.
 >
-> The pool owner funds it with **50 testnet USDC**: this still needs the owner to sign in their own wallet.
+> The pool has been funded by the owner with **50 testnet USDC** ([fund transaction](https://explorer.testnet.arc.io/tx/0x70df54e3dd64594f08390e33f14691684c14cf68e7d5ee9e6b0b2ccc2e8232c8)).
 
 Built with [Arc Studio](https://studio.arc.io)
 
@@ -45,7 +45,3 @@ Other scripts: `bun run check` (lint and typecheck).
 - Owner: `0x4c562b4590A5c1E90Bd4aC0d5c229492358Db0eB`
 
 The owner funds the pool, players claim a fixed reward per quest once per UTC day (check-in 0.05, quiz 0.10, monster hunt 0.15, triple victory 0.20 USDC), and the owner can pause or withdraw. Quest completion is checked by the app, not by the contract, so keep the pool small. Source: `contracts/QuestPoolEscrow.sol`. Tests: `bun run contracts:test` (requires [Foundry](https://book.getfoundry.sh)).
-
-## Environment variables
-
-- `VITE_QUEST_POOL_ESCROW_ADDRESS` (optional): public address of the deployed `QuestPoolEscrow` on Arc Testnet (see `.env.example`). Leave empty to run in simulated mode only.
